@@ -1,10 +1,11 @@
 #ifndef ADD_GOAL_H
 #define ADD_GOAL_H
 
-#include <models.h>
 #include <string>
 
-void renderAddGoal(std::string title, std::string description);
+#include "models.h"
+
+void renderAddGoal(const std::string &title, const std::string &description);
 void handleAddGoal(AppState &state);
 
 #endif

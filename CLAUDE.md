@@ -43,44 +43,33 @@ Note: CMake configuration may vary by system. The CMakeLists.txt should be adjus
 
 ## Architecture
 
-### Core Data Structures
-The application uses a hierarchical goal structure defined in `cli/main.cpp:21-40`:
+```
+cli/
+  include/            headers (models.h, goal_logic.h, data_manager.h, ui.h, utils.h, screens/*.h)
+  include/nlohmann/   vendored json.hpp (do not read it: ~230k tokens; use the nlohmann API from memory)
+  src/main.cpp        argument parsing, load, main screen loop
+  src/helpers/        data_manager (JSON load/save), goal_logic (rules), utils (input, UUID)
+  src/screens/        one file per screen + ui.cpp (shared rendering helpers)
+  data/localSave.json default save file (path baked in by CMake as SNOWBALL_DATA_DIR)
+```
 
-- **Goal**: Contains id, title, description, and segments
-- **Segment**: Contains title, description, tasks, and status
-- **Task**: Contains title, description, completion status, and linked tasks
+### Core Data Structures (`cli/include/models.h`)
+- **Goal**: id, title, description, segments, orderIndex
+- **Segment**: id, title, description, tasks, status (`SegmentStatus`, derived from its tasks)
+- **Task**: id, title, description, done, completedAt (epoch seconds), nextTaskId (optional chain: the linked task stays locked until this one is done)
 
-### Screen Management
-The CLI uses an enum-based screen system (`cli/main.cpp:11-17`) with screens for:
-- Dashboard: Main overview and navigation
-- AddGoal: Goal creation interface
-- ManageGoal: Goal management (TODO)
-- RandomTask: Task selection feature (TODO)
+All items are addressed by id, never by pointer or index. Old save files without ids get them on load.
 
-### Data Flow
-- **Loading**: `loadDataFromFile()` reads from `cli/data/localSave.json`
-- **Storage**: Local JSON file in `cli/data/localSave.json`
-- **Mock Data**: Backend handler provides test data at `backend/handler/getGoalsData.ts`
+### Screens
+`Screen` enum in `models.h`; `main.cpp` calls one `handleX(state)` per loop. Each screen renders, reads one line, updates `AppState`.
+- Dashboard: goal progress bars, momentum (today, last 7 days, streak), recently done
+- AddGoal, ViewGoals, GoalDetail (segments CRUD), SegmentDetail (tasks CRUD, toggle done, link tasks)
+- RandomTask (Roll): random task from the pool of not done, not locked tasks in segments that are not Done; scope is all goals or one goal
 
-### Current Implementation Status
-- ✅ Basic CLI interface with screen navigation
-- ✅ Goal creation and storage structures
-- ✅ JSON data loading infrastructure
-- 🚧 Goal management interface (placeholder)
-- 🚧 Random task selection (placeholder)
-- 🚧 Data persistence (saveData function not implemented)
-- 🚧 Segment and task management
+### Rules and persistence
+- `goal_logic.cpp` holds all rules and does no I/O.
+- Every change calls `persist(state)`, which saves via temp file + rename. There is no save-on-quit.
+- Input is line based (`readLine`) for portability; no termios/conio.
 
-## Key Files
-
-- `cli/main.cpp`: Main application logic and UI rendering
-- `cli/CMakeLists.txt`: Build configuration (device-specific)
-- `cli/data/localSave.json`: Local data storage
-- `backend/handler/getGoalsData.ts`: Mock data provider
-- `cli/include/nlohmann/json.hpp`: JSON parsing library
-
-## Development Notes
-
-The application follows a simple render-handle pattern where each screen has separate render and handle functions. The main loop switches between screens based on the current state.
-
-Data structures are designed to support a hierarchical goal → segments → tasks breakdown, though segment and task management is not yet fully implemented.
+### Not in v1
+Backend (`backend/` is mock data only), SQLite/PostgreSQL, web front end, tests.

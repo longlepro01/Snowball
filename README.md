@@ -10,3 +10,14 @@ Tech Overview:\
 🖥️ Front-end: Interactive CLI (with a future optional web version)\
 ⚙️ Backend: C++ core or Node.js service\
 🗄️ Database: SQLite for local use, PostgreSQL for cloud sync
+
+
+## Build and run
+```bash
+cd cli
+cmake -B build .
+cmake --build build
+./build/snowball                 # uses cli/data/localSave.json
+./build/snowball --data my.json  # or any other save file
+```
+Needs CMake 3.10+ and a C++17 compiler. No other dependencies.
