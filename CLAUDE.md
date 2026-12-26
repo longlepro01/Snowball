@@ -71,5 +71,9 @@ All items are addressed by id, never by pointer or index. Old save files without
 - Every change calls `persist(state)`, which saves via temp file + rename. There is no save-on-quit.
 - Input is line based (`readLine`) for portability; no termios/conio.
 
+### Web app (`web/`)
+Next.js 15 App Router + TypeScript + Tailwind 4, static export (`output: "export"`). Data in localStorage; same JSON shape as the CLI.
+`lib/logic.ts` mirrors `goal_logic.cpp`: change a rule in one, change it in the other. Build check: `cd web && npm run lint && npm run build`.
+
 ### Not in v1
-Backend (`backend/` is mock data only), SQLite/PostgreSQL, web front end, tests.
+Backend (`backend/` is mock data only), SQLite/PostgreSQL, sync between devices, tests.

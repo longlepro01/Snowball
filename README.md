@@ -21,3 +21,9 @@ cmake --build build
 ./build/snowball --data my.json  # or any other save file
 ```
 Needs CMake 3.10+ and a C++17 compiler. No other dependencies.
+
+## Web app
+A browser version lives in `web/` (Next.js). It imports and exports the same save file as the CLI.
+```bash
+cd web && npm install && npm run dev
+```
