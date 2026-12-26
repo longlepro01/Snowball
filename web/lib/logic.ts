@@ -116,7 +116,7 @@ export function momentum(goals: Goal[]): Momentum {
         active.add(d);
         if (d === today) todayCount++;
         if (d > today - 7) week++;
-        if (d > today - 14) days[13 - (today - d)]++;
+        if (d > today - 14 && d <= today) days[13 - (today - d)]++; // skip clock-skewed future dates
         done.push({ goal, segment, task });
       }
 
@@ -127,4 +127,51 @@ export function momentum(goals: Goal[]): Momentum {
 
   done.sort((a, b) => b.task.completedAt - a.task.completedAt);
   return { today: todayCount, week, streak, total, recent: done.slice(0, 5), days };
+}
+
+// -------------------------------------------------------------- milestones
+
+/** Today as "YYYY-MM-DD" in local time (never toISOString, which is UTC). */
+export function todayString() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export const isOverdue = (s: Segment) => !!s.dueDate && s.status !== 2 && s.dueDate < todayString();
+
+/** The milestone to work on now: the first one that is not done. */
+export const currentMilestone = (goal: Goal) => goal.segments.find((s) => s.status !== 2);
+
+export function formatDate(ymd: string) {
+  if (!ymd) return "";
+  const [y, m, d] = ymd.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+}
+
+/** Move an item inside a list (returns a new array). */
+export function arrayMove<T>(list: T[], from: number, to: number): T[] {
+  const next = [...list];
+  const [item] = next.splice(from, 1);
+  next.splice(to, 0, item);
+  return next;
+}
+
+/**
+ * Move a task to a position in any milestone of the goal (mutates the goal).
+ * Links only work inside one milestone, so a task that changes milestone
+ * loses its links in both directions.
+ */
+export function moveTask(goal: Goal, taskId: string, toSegmentId: string, toIndex: number) {
+  const from = goal.segments.find((s) => s.tasks.some((t) => t.id === taskId));
+  const to = goal.segments.find((s) => s.id === toSegmentId);
+  if (!from || !to) return;
+  const index = from.tasks.findIndex((t) => t.id === taskId);
+  const [task] = from.tasks.splice(index, 1);
+  if (from !== to) {
+    task.nextTaskId = "";
+    from.tasks.forEach((t) => {
+      if (t.nextTaskId === taskId) t.nextTaskId = "";
+    });
+  }
+  to.tasks.splice(Math.max(0, Math.min(toIndex, to.tasks.length)), 0, task);
 }

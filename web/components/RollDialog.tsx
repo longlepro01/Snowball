@@ -59,7 +59,7 @@ export function RollDialog() {
       {!current ? (
         <div className="grid gap-4">
           <p className="text-muted">
-            Nothing to roll. Add some tasks to your segments
+            Nothing to roll. Add some tasks to your milestones
             {scopeTitle ? " in this goal" : ""} first.
           </p>
           <Button variant="primary" className="justify-self-end" onClick={closeRoll}>

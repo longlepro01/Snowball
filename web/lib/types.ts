@@ -14,11 +14,14 @@ export interface Task {
   completedAt: number;
 }
 
+/** Shown as a "milestone" in the web app. Stored as a segment for the CLI. */
 export interface Segment {
   id: string;
   title: string;
   description: string;
   status: SegmentStatus;
+  /** Optional target date, "YYYY-MM-DD" in local time. "" = none. */
+  dueDate: string;
   tasks: Task[];
 }
 

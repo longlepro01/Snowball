@@ -35,6 +35,20 @@ static std::string getString(const json &j, const char *key) {
   return it->get<std::string>();
 }
 
+// j.value() throws if a field holds the wrong type (e.g. "done": null),
+// which would reject the whole file. These helpers fall back instead.
+static bool getBool(const json &j, const char *key, bool fallback) {
+  auto it = j.find(key);
+  return (it != j.end() && it->is_boolean()) ? it->get<bool>() : fallback;
+}
+
+static std::int64_t getInt(const json &j, const char *key,
+                           std::int64_t fallback) {
+  auto it = j.find(key);
+  return (it != j.end() && it->is_number()) ? it->get<std::int64_t>()
+                                            : fallback;
+}
+
 // Older files have no ids. Give every item one so links and navigation work.
 static std::string idOrNew(const json &j) {
   std::string id = getString(j, "id");
@@ -54,9 +68,9 @@ void from_json(const json &j, Task &t) {
   t.id = idOrNew(j);
   t.title = getString(j, "title");
   t.description = getString(j, "description");
-  t.done = j.value("done", false);
+  t.done = getBool(j, "done", false);
   t.nextTaskId = getString(j, "nextTaskId");
-  t.completedAt = j.value("completedAt", static_cast<std::int64_t>(0));
+  t.completedAt = getInt(j, "completedAt", 0);
 }
 
 void to_json(json &j, const Segment &s) {
@@ -64,6 +78,7 @@ void to_json(json &j, const Segment &s) {
            {"title", s.title},
            {"description", s.description},
            {"status", static_cast<int>(s.status)},
+           {"dueDate", s.dueDate},
            {"tasks", s.tasks}};
 }
 
@@ -71,7 +86,8 @@ void from_json(const json &j, Segment &s) {
   s.id = idOrNew(j);
   s.title = getString(j, "title");
   s.description = getString(j, "description");
-  int status = j.value("status", 0);
+  s.dueDate = getString(j, "dueDate");
+  int status = static_cast<int>(getInt(j, "status", 0));
   if (status < 0 || status > 2) {
     status = 0;
   }
@@ -93,7 +109,7 @@ void from_json(const json &j, Goal &g) {
   g.id = idOrNew(j);
   g.title = getString(j, "title");
   g.description = getString(j, "description");
-  g.orderIndex = j.value("orderIndex", 0);
+  g.orderIndex = static_cast<int>(getInt(j, "orderIndex", 0));
   if (j.contains("segments") && j["segments"].is_array()) {
     g.segments = j["segments"].get<std::vector<Segment>>();
   }

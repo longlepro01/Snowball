@@ -1,19 +1,21 @@
 "use client";
 
-import { CheckCircle2, Dices, Flame, Plus, Sparkles } from "lucide-react";
+import { closestCenter, DndContext } from "@dnd-kit/core";
+import { rectSortingStrategy, SortableContext } from "@dnd-kit/sortable";
+import { CheckCircle2, Dices, Flag, Flame, Plus, Sparkles } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { EditDialog } from "@/components/EditDialog";
+import { DragHandle, Sortable, useDragSensors } from "@/components/dnd";
+import { NewGoalDialog } from "@/components/NewGoalDialog";
 import { ProgressBar } from "@/components/ProgressBar";
 import { SnowballArt } from "@/components/SnowballArt";
 import { Button } from "@/components/ui/Button";
-import { goalProgress, momentum, rollPool } from "@/lib/logic";
+import { currentMilestone, formatDate, goalProgress, isOverdue, momentum, rollPool } from "@/lib/logic";
 import { useSnowball } from "@/lib/store";
 
 export default function Dashboard() {
-  const { goals, ready, openRoll, addGoal, loadSample } = useSnowball();
-  const router = useRouter();
+  const { goals, ready, openRoll, loadSample, reorderGoals } = useSnowball();
+  const sensors = useDragSensors();
   const [newOpen, setNewOpen] = useState(false);
   const m = momentum(goals);
   const doable = rollPool(goals).length;
@@ -40,7 +42,7 @@ export default function Dashboard() {
             <p className="mt-3 max-w-[46ch] text-white/80">
               {doable
                 ? `${doable} small task${doable === 1 ? " is" : "s are"} ready. Roll one and finish it in five minutes.`
-                : "Add a goal, split it into segments, then add tasks you can finish in about five minutes."}
+                : "Add a goal, split it into milestones, then add tasks you can finish in about five minutes."}
             </p>
             <div className="mt-6 grid grid-cols-2 gap-x-8 gap-y-4 sm:flex sm:flex-wrap">
               {stats.map((s) => (
@@ -88,33 +90,65 @@ export default function Dashboard() {
         <div className="mt-8 grid gap-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           {/* Goals */}
           <section>
-            <h2 className="mb-4 text-xl font-bold">Your goals</h2>
-            <div className="grid gap-4 sm:grid-cols-2">
-              {goals.map((g) => {
-                const p = goalProgress(g);
-                return (
-                  <Link
-                    key={g.id}
-                    href={`/goal?id=${encodeURIComponent(g.id)}`}
-                    className="group flex flex-col rounded-2xl border border-line bg-surface p-5 transition hover:-translate-y-0.5 hover:border-brand hover:shadow-lg"
-                  >
-                    <h3 className="text-lg font-bold group-hover:text-brand">{g.title || "(untitled)"}</h3>
-                    {g.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{g.description}</p>}
-                    <div className="mt-auto pt-5">
-                      <ProgressBar p={p} />
-                      <div className="mt-2 flex justify-between text-sm text-muted">
-                        <span>
-                          {p.done}/{p.total} tasks
-                        </span>
-                        <span>
-                          {g.segments.length} segment{g.segments.length === 1 ? "" : "s"}
-                        </span>
-                      </div>
-                    </div>
-                  </Link>
-                );
-              })}
+            <div className="mb-4 flex items-baseline justify-between">
+              <h2 className="text-xl font-bold">Your goals</h2>
+              {goals.length > 1 && <p className="text-sm text-muted">Drag to reorder</p>}
             </div>
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={({ active, over }) => over && reorderGoals(String(active.id), String(over.id))}
+            >
+              <SortableContext items={goals.map((g) => g.id)} strategy={rectSortingStrategy}>
+                <div className="grid gap-4 sm:grid-cols-2">
+                  {goals.map((g) => {
+                    const p = goalProgress(g);
+                    const next = currentMilestone(g);
+                    const reached = g.segments.filter((s) => s.status === 2).length;
+                    return (
+                      <Sortable key={g.id} id={g.id} className="relative">
+                        {(handle) => (
+                          <>
+                            <Link
+                              href={`/goal?id=${encodeURIComponent(g.id)}`}
+                              className="group flex h-full flex-col rounded-2xl border border-line bg-surface p-5 pr-12 transition hover:-translate-y-0.5 hover:border-brand hover:shadow-lg"
+                            >
+                              <h3 className="text-lg font-bold group-hover:text-brand">{g.title || "(untitled)"}</h3>
+                              {g.description && <p className="mt-1 line-clamp-2 text-sm text-muted">{g.description}</p>}
+                              {next && (
+                                <p className="mt-3 flex items-center gap-1.5 text-sm">
+                                  <Flag size={14} className="shrink-0 text-brand" />
+                                  <span className="truncate font-semibold">{next.title}</span>
+                                  {next.dueDate && (
+                                    <span className={`shrink-0 text-xs ${isOverdue(next) ? "font-semibold text-accent" : "text-muted"}`}>
+                                      {formatDate(next.dueDate)}
+                                    </span>
+                                  )}
+                                </p>
+                              )}
+                              <div className="mt-auto pt-5">
+                                <ProgressBar p={p} />
+                                <div className="mt-2 flex justify-between text-sm text-muted">
+                                  <span>
+                                    {p.done}/{p.total} tasks
+                                  </span>
+                                  <span>
+                                    {reached}/{g.segments.length} milestones
+                                  </span>
+                                </div>
+                              </div>
+                            </Link>
+                            <span className="absolute top-3 right-2">
+                              <DragHandle label={g.title} {...handle} />
+                            </span>
+                          </>
+                        )}
+                      </Sortable>
+                    );
+                  })}
+                </div>
+              </SortableContext>
+            </DndContext>
           </section>
 
           {/* Activity */}
@@ -159,16 +193,7 @@ export default function Dashboard() {
         </div>
       )}
 
-      <EditDialog
-        open={newOpen}
-        onClose={() => setNewOpen(false)}
-        heading="New goal"
-        submitLabel="Create goal"
-        onSave={(title, description) => {
-          const g = addGoal(title, description);
-          router.push(`/goal?id=${encodeURIComponent(g.id)}`);
-        }}
-      />
+      <NewGoalDialog open={newOpen} onClose={() => setNewOpen(false)} />
     </div>
   );
 }

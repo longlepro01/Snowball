@@ -28,7 +28,11 @@ void renderGoalDetail(AppState &state, const Goal &goal) {
     Progress p = segmentProgress(segment);
     std::cout << "  " << i++ << ". " << segment.title << "  "
               << progressBar(p.done, p.total, 5) << "  ("
-              << statusLabel(segment.status) << ")\n";
+              << statusLabel(segment.status) << ")";
+    if (!segment.dueDate.empty()) {
+      std::cout << "  due " << segment.dueDate;
+    }
+    std::cout << "\n";
   }
 
   std::cout << "\n[number] Open segment   [A] Add segment   [R] Roll in this "

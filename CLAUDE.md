@@ -55,7 +55,7 @@ cli/
 
 ### Core Data Structures (`cli/include/models.h`)
 - **Goal**: id, title, description, segments, orderIndex
-- **Segment**: id, title, description, tasks, status (`SegmentStatus`, derived from its tasks)
+- **Segment** ("milestone" in the web UI): id, title, description, tasks, status (`SegmentStatus`, derived from its tasks), dueDate ("YYYY-MM-DD" or "", set in the web app)
 - **Task**: id, title, description, done, completedAt (epoch seconds), nextTaskId (optional chain: the linked task stays locked until this one is done)
 
 All items are addressed by id, never by pointer or index. Old save files without ids get them on load.
@@ -73,7 +73,7 @@ All items are addressed by id, never by pointer or index. Old save files without
 
 ### Web app (`web/`)
 Next.js 15 App Router + TypeScript + Tailwind 4, static export (`output: "export"`). Data in localStorage; same JSON shape as the CLI.
-`lib/logic.ts` mirrors `goal_logic.cpp`: change a rule in one, change it in the other. Build check: `cd web && npm run lint && npm run build`.
+`lib/logic.ts` mirrors `goal_logic.cpp`: change a rule in one, change it in the other. Drag and drop uses dnd-kit (`components/dnd.tsx`); a task moved to another milestone loses its links, since links work inside one milestone. Build check: `cd web && npm run lint && npm run build`.
 
 ### Not in v1
 Backend (`backend/` is mock data only), SQLite/PostgreSQL, sync between devices, tests.

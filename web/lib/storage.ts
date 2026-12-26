@@ -27,6 +27,7 @@ export function normSegment(s: Loose): Segment {
     title: str(s.title),
     description: str(s.description),
     status: 0,
+    dueDate: /^\d{4}-\d{2}-\d{2}$/.test(str(s.dueDate)) ? str(s.dueDate) : "",
     tasks: arr(s.tasks).map(normTask),
   };
   segment.status = statusFor(segment);

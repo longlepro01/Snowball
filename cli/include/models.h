@@ -42,6 +42,10 @@ struct Segment {
   std::string description;
   std::vector<Task> tasks;
   SegmentStatus status = SegmentStatus::NotStarted;
+  // Optional target date "YYYY-MM-DD", set in the web app ("" = none).
+  // The web app calls segments "milestones"; the CLI keeps it so a save
+  // round-trips without losing it.
+  std::string dueDate;
 };
 
 struct Goal {

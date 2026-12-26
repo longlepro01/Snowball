@@ -2,15 +2,18 @@
 
 import { Dices, Download, LayoutDashboard, Menu, Plus, Upload, X } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useRef, useState } from "react";
 import { goalProgress, percent } from "@/lib/logic";
 import { downloadJson, parseSave } from "@/lib/storage";
 import { useSnowball } from "@/lib/store";
-import { EditDialog } from "./EditDialog";
+import { NewGoalDialog } from "./NewGoalDialog";
 import { RollDialog } from "./RollDialog";
 import { Toast } from "./Toast";
 import { Button } from "./ui/Button";
+import { DndContext, closestCenter } from "@dnd-kit/core";
+import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
+import { DragHandle, Sortable, useDragSensors } from "./dnd";
 
 /** Sidebar on desktop, slide-in drawer on phones. */
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -65,10 +68,10 @@ function Logo() {
 }
 
 function Sidebar({ onNavigate }: { onNavigate: () => void }) {
-  const { goals, ready, addGoal, openRoll, importGoals, notify } = useSnowball();
+  const { goals, ready, openRoll, importGoals, notify, reorderGoals } = useSnowball();
   const pathname = usePathname();
   const activeId = useSearchParams().get("id");
-  const router = useRouter();
+  const sensors = useDragSensors();
   const [newOpen, setNewOpen] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -127,21 +130,37 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
         </div>
 
         {ready && !goals.length && <p className="px-3 text-sm text-muted">No goals yet.</p>}
-        {goals.map((g) => {
-          const pct = percent(goalProgress(g));
-          return (
-            <Link
-              key={g.id}
-              href={`/goal?id=${encodeURIComponent(g.id)}`}
-              onClick={onNavigate}
-              className={navItem(pathname === "/goal" && activeId === g.id)}
-            >
-              <ProgressRing pct={pct} />
-              <span className="min-w-0 flex-1 truncate">{g.title || "(untitled)"}</span>
-              <span className="text-xs font-medium text-muted">{pct}%</span>
-            </Link>
-          );
-        })}
+        <DndContext
+          sensors={sensors}
+          collisionDetection={closestCenter}
+          onDragEnd={({ active, over }) => over && reorderGoals(String(active.id), String(over.id))}
+        >
+          <SortableContext items={goals.map((g) => g.id)} strategy={verticalListSortingStrategy}>
+            {goals.map((g) => {
+              const pct = percent(goalProgress(g));
+              return (
+                <Sortable key={g.id} id={g.id} className="group/goal relative">
+                  {(handle) => (
+                    <div className="flex items-center">
+                      <Link
+                        href={`/goal?id=${encodeURIComponent(g.id)}`}
+                        onClick={onNavigate}
+                        className={`${navItem(pathname === "/goal" && activeId === g.id)} min-w-0 flex-1`}
+                      >
+                        <ProgressRing pct={pct} />
+                        <span className="min-w-0 flex-1 truncate">{g.title || "(untitled)"}</span>
+                        <span className="text-xs font-medium text-muted">{pct}%</span>
+                      </Link>
+                      <span className="opacity-40 group-hover/goal:opacity-100">
+                        <DragHandle label={g.title} {...handle} />
+                      </span>
+                    </div>
+                  )}
+                </Sortable>
+              );
+            })}
+          </SortableContext>
+        </DndContext>
 
         <button type="button" onClick={() => setNewOpen(true)} className={`${navItem(false)} text-muted`}>
           <Plus size={18} /> New goal
@@ -171,17 +190,7 @@ function Sidebar({ onNavigate }: { onNavigate: () => void }) {
         />
       </div>
 
-      <EditDialog
-        open={newOpen}
-        onClose={() => setNewOpen(false)}
-        heading="New goal"
-        submitLabel="Create goal"
-        onSave={(title, description) => {
-          const g = addGoal(title, description);
-          router.push(`/goal?id=${encodeURIComponent(g.id)}`);
-          onNavigate();
-        }}
-      />
+      <NewGoalDialog open={newOpen} onClose={() => setNewOpen(false)} onCreated={onNavigate} />
     </div>
   );
 }

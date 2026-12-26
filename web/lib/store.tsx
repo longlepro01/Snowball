@@ -12,7 +12,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { newId, statusFor } from "./logic";
+import { arrayMove, goalProgress, newId, statusFor } from "./logic";
 import { loadLocal, saveLocal, sampleGoals } from "./storage";
 import type { Goal } from "./types";
 
@@ -25,9 +25,11 @@ interface Toast {
 interface Store {
   ready: boolean;
   goals: Goal[];
-  addGoal: (title: string, description: string) => Goal;
+  addGoal: (title: string, description: string, milestones?: string[]) => Goal;
   update: (goalId: string, change: (g: Goal) => void, undoMessage?: string) => void;
   removeGoal: (goalId: string) => void;
+  /** Drag and drop: put goal `activeId` where goal `overId` is. */
+  reorderGoals: (activeId: string, overId: string) => void;
   importGoals: (incoming: Goal[]) => { added: number; replaced: number };
   loadSample: () => void;
   // Roll is opened from the sidebar and from goal pages.
@@ -83,13 +85,24 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
       const after = clone(before);
       change(after);
       after.segments.forEach((s) => (s.status = statusFor(s)));
-      const next = list.with(index, after);
+      const next = list.map((g, i) => (i === index ? after : g));
       commit(next);
+
+      // Celebrate milestones and goals that this change completed.
+      const wasDone = new Set(before.segments.filter((s) => s.status === 2).map((s) => s.id));
+      const reached = after.segments.filter((s) => s.status === 2 && !wasDone.has(s.id));
+      const gp = goalProgress(after), gpBefore = goalProgress(before);
+      if (gp.total && gp.done === gp.total && gpBefore.done < gpBefore.total) {
+        undoMessage = `🎉 Goal complete: “${after.title}”!`;
+      } else if (reached.length) {
+        undoMessage = `🏁 Milestone reached: “${reached[0].title}”`;
+      }
+
       if (undoMessage) {
         notify(undoMessage, () => {
           const cur = goalsRef.current;
           const i = cur.findIndex((g) => g.id === goalId);
-          if (i >= 0) commit(cur.with(i, before));
+          if (i >= 0) commit(cur.map((g, j) => (j === i ? before : g)));
         });
       }
     },
@@ -97,14 +110,14 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
   );
 
   const addGoal = useCallback<Store["addGoal"]>(
-    (title, description) => {
+    (title, description, milestones = []) => {
       const list = goalsRef.current;
       const goal: Goal = {
         id: newId(),
         title,
         description,
         orderIndex: (list.at(-1)?.orderIndex ?? 0) + 1,
-        segments: [],
+        segments: milestones.map((t) => ({ id: newId(), title: t, description: "", status: 0, dueDate: "", tasks: [] })),
       };
       commit([...list, goal]);
       return goal;
@@ -125,6 +138,17 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
       });
     },
     [commit, notify],
+  );
+
+  const reorderGoals = useCallback<Store["reorderGoals"]>(
+    (activeId, overId) => {
+      const list = goalsRef.current;
+      const from = list.findIndex((g) => g.id === activeId);
+      const to = list.findIndex((g) => g.id === overId);
+      if (from < 0 || to < 0 || from === to) return;
+      commit(arrayMove(list, from, to).map((g, i) => ({ ...g, orderIndex: i + 1 })));
+    },
+    [commit],
   );
 
   const importGoals = useCallback<Store["importGoals"]>(
@@ -159,6 +183,7 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
       addGoal,
       update,
       removeGoal,
+      reorderGoals,
       importGoals,
       loadSample,
       roll,
@@ -168,7 +193,7 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
       notify,
       dismissToast: () => setToast(null),
     }),
-    [ready, goals, addGoal, update, removeGoal, importGoals, loadSample, roll, toast, notify],
+    [ready, goals, addGoal, update, removeGoal, reorderGoals, importGoals, loadSample, roll, toast, notify],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
