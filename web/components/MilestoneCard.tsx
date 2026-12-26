@@ -2,7 +2,7 @@
 
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CalendarDays, Check, ChevronDown, Lock, MoreHorizontal, Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   blockingTask,
   formatDate,
@@ -18,7 +18,6 @@ import type { Goal, Segment, Task } from "@/lib/types";
 import { DragHandle, Sortable } from "./dnd";
 import { ConfirmDialog, EditDialog } from "./EditDialog";
 import { InlineText } from "./InlineText";
-import { ProgressBar } from "./ProgressBar";
 import { Button } from "./ui/Button";
 import { Field, inputClass } from "./ui/Dialog";
 
@@ -30,14 +29,26 @@ export function MilestoneCard({
   segment,
   number,
   current,
+  color,
 }: {
   goal: Goal;
   segment: Segment;
   number: number;
   current: boolean;
+  color: { bg: string; dark: string; soft: string };
 }) {
   const { update } = useSnowball();
-  const [collapsed, setCollapsed] = useState(segment.status === 2);
+  // Only the milestone you're on starts open; the path stays short.
+  const [collapsed, setCollapsed] = useState(!current);
+  // Open the milestone you move on to; fold one away a moment after it's done.
+  useEffect(() => {
+    if (current) setCollapsed(false);
+  }, [current]);
+  useEffect(() => {
+    if (segment.status !== 2) return;
+    const t = setTimeout(() => setCollapsed(true), 1200);
+    return () => clearTimeout(t);
+  }, [segment.status]);
   const [menu, setMenu] = useState(false);
   const [details, setDetails] = useState(false);
   const [deleting, setDeleting] = useState(false);
@@ -66,7 +77,8 @@ export function MilestoneCard({
       {(handle) => (
         <article
           id={`milestone-${segment.id}`}
-          className={`scroll-mt-24 rounded-2xl border bg-surface transition ${current ? "border-brand shadow-[0_0_0_3px_var(--brand-soft)]" : "border-line"}`}
+          className="card scroll-mt-24 transition"
+          style={current ? { borderColor: color.bg } : undefined}
         >
           <header className="flex items-center gap-1 p-3 pr-2 sm:p-4 sm:pr-3">
             <DragHandle label={segment.title} {...handle} />
@@ -75,28 +87,35 @@ export function MilestoneCard({
               onClick={() => setCollapsed((c) => !c)}
               aria-label={collapsed ? "Show tasks" : "Hide tasks"}
               aria-expanded={!collapsed}
-              className={`grid h-8 w-8 shrink-0 place-items-center rounded-full text-sm font-bold ${segment.status === 2 ? "bg-done text-white" : current ? "bg-brand text-brand-ink" : "bg-surface-2 text-muted"}`}
+              className={`relative grid h-14 w-14 shrink-0 place-items-center rounded-full text-xl font-black transition active:translate-y-1 ${current && segment.status !== 2 ? "animate-pulse-ring" : ""}`}
+              style={
+                segment.status === 2
+                  ? { background: "var(--done)", color: "#fff", boxShadow: "0 5px 0 var(--done-dark)" }
+                  : current
+                    ? { background: color.bg, color: "#fff", boxShadow: `0 5px 0 ${color.dark}` }
+                    : { background: "var(--surface-2)", color: "var(--muted)", boxShadow: "0 5px 0 var(--line)" }
+              }
             >
-              {segment.status === 2 ? <Check size={16} strokeWidth={3} /> : number}
+              {segment.status === 2 ? "★" : current ? "▶" : number}
             </button>
-            <div className="ml-2 min-w-0 flex-1">
+            <div className="ml-3 min-w-0 flex-1">
               <InlineText
                 value={segment.title}
                 label="Milestone name"
-                className="text-lg font-bold"
+                className="text-xl font-black"
                 onSave={(title) => changeSeg((s) => void (s.title = title))}
               />
               <div className="mt-0.5 flex flex-wrap items-center gap-2 text-xs">
-                <span className={`rounded-full px-2 py-0.5 font-semibold ${pill[segment.status]}`}>
+                <span className={`rounded-lg px-2 py-0.5 font-black uppercase ${pill[segment.status]}`}>
                   {current && segment.status !== 2 ? "Current" : STATUS_LABEL[segment.status]}
                 </span>
                 {segment.dueDate && (
-                  <span className={`inline-flex items-center gap-1 font-semibold ${overdue ? "text-accent" : "text-muted"}`}>
+                  <span className={`inline-flex items-center gap-1 font-extrabold ${overdue ? "text-accent" : "text-muted"}`}>
                     <CalendarDays size={13} /> {overdue ? "Overdue · " : "Due "}
                     {formatDate(segment.dueDate)}
                   </span>
                 )}
-                <span className="text-muted">
+                <span className="font-extrabold text-muted">
                   {p.done}/{p.total} tasks
                 </span>
               </div>
@@ -131,8 +150,10 @@ export function MilestoneCard({
 
           {!collapsed && (
             <div className="px-3 pb-3 sm:px-4 sm:pb-4">
-              {segment.description && <p className="mb-3 ml-10 text-sm text-muted">{segment.description}</p>}
-              <ProgressBar p={p} className="ml-10 h-1.5" />
+              {segment.description && <p className="mb-3 ml-[4.25rem] text-sm text-muted">{segment.description}</p>}
+              <div className="ml-[4.25rem] h-3 overflow-hidden rounded-full bg-surface-2">
+                <div className="h-full rounded-full transition-[width] duration-700" style={{ width: `${p.total ? (p.done / p.total) * 100 : 0}%`, background: segment.status === 2 ? "var(--done)" : color.bg }} />
+              </div>
 
               <SortableContext items={segment.tasks.map((t) => `t:${t.id}`)} strategy={verticalListSortingStrategy}>
                 <ul className="mt-2 min-h-2">
@@ -156,11 +177,11 @@ export function MilestoneCard({
                 </ul>
               </SortableContext>
               {!segment.tasks.length && (
-                <p className="ml-10 py-2 text-sm text-muted">Drop tasks here, or add one below.</p>
+                <p className="ml-[4.25rem] py-2 text-sm text-muted">Drop tasks here, or add one below.</p>
               )}
 
               <form
-                className="mt-1 ml-10 flex gap-2"
+                className="mt-1 ml-[4.25rem] flex gap-2"
                 onSubmit={(e) => {
                   e.preventDefault();
                   addTasks([taskTitle]);
@@ -289,7 +310,7 @@ export function TaskRow({
   const blocker = task.done ? undefined : blockingTask(segment, task);
   const row = (handle: React.HTMLAttributes<HTMLElement>) => (
     <div
-      className={`group flex items-center gap-0.5 rounded-xl pr-1 ${overlay ? "border border-brand bg-surface shadow-xl" : "hover:bg-surface-2"}`}
+      className={`group flex items-center gap-0.5 rounded-2xl pr-1 ${overlay ? "border-2 border-brand bg-surface shadow-xl" : "hover:bg-surface-2"}`}
     >
       <DragHandle label={task.title} {...handle} />
       <button
@@ -299,12 +320,12 @@ export function TaskRow({
         aria-label={`Done: ${task.title}`}
         disabled={!!blocker}
         onClick={onToggle}
-        className="grid h-11 w-9 shrink-0 place-items-center disabled:cursor-not-allowed"
+        className="grid h-12 w-11 shrink-0 place-items-center disabled:cursor-not-allowed"
       >
         <span
-          className={`grid h-6 w-6 place-items-center rounded-full border-2 transition ${task.done ? "border-done bg-done text-white" : blocker ? "border-line bg-surface-2" : "border-muted/60 hover:border-brand"}`}
+          className={`grid h-8 w-8 place-items-center rounded-xl border-[3px] transition ${task.done ? "animate-pop border-done bg-done text-white shadow-[0_3px_0_var(--done-dark)]" : blocker ? "border-line bg-surface-2" : "border-line bg-surface hover:scale-110 hover:border-done"}`}
         >
-          {task.done ? <Check size={14} strokeWidth={3} /> : blocker ? <Lock size={12} className="text-muted" /> : null}
+          {task.done ? <Check size={18} strokeWidth={4} /> : blocker ? <Lock size={14} className="text-muted" /> : null}
         </span>
       </button>
       <div className="min-w-0 flex-1 py-2">
@@ -312,11 +333,11 @@ export function TaskRow({
           <InlineText
             value={task.title}
             label="Task name"
-            className={`block font-medium ${task.done ? "text-muted line-through" : ""}`}
+            className={`block text-[17px] font-bold ${task.done ? "text-muted line-through" : ""}`}
             onSave={onRename}
           />
         ) : (
-          <span className="block px-1.5 font-medium">{task.title}</span>
+          <span className="block px-1.5 text-[17px] font-bold">{task.title}</span>
         )}
         {task.description && <span className="block px-1.5 text-sm text-muted">{task.description}</span>}
         {blocker && (

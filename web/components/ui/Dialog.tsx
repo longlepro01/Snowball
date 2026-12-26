@@ -34,19 +34,19 @@ export function Dialog({
       ref={ref}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()} // click outside
-      className={`m-auto w-[calc(100%-24px)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl ${wide ? "max-w-xl" : "max-w-md"}`}
+      className={`card m-auto w-[calc(100%-24px)] p-0 text-ink shadow-2xl ${wide ? "max-w-lg" : "max-w-md"}`}
     >
       {open && (
-        <div className="p-6">
-          <div className="mb-4 flex items-start justify-between gap-4">
-            <h2 className="text-xl font-bold">{title}</h2>
+        <div className="animate-pop p-6">
+          <div className="mb-5 flex items-start justify-between gap-4">
+            <h2 className="text-2xl font-black">{title}</h2>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close"
-              className="-m-2 rounded-lg p-2 text-muted hover:bg-surface-2 hover:text-ink"
+              className="-m-2 rounded-xl p-2 text-muted hover:bg-surface-2 hover:text-ink"
             >
-              <X size={20} />
+              <X size={22} strokeWidth={3} />
             </button>
           </div>
           {children}
@@ -56,15 +56,9 @@ export function Dialog({
   );
 }
 
-export function Field({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
+export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label className="grid gap-1.5 text-sm font-semibold">
+    <label className="grid gap-1.5 text-sm font-extrabold">
       {label}
       {children}
     </label>
@@ -72,4 +66,4 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-xl border border-line bg-surface-2 px-3 py-2.5 text-base font-normal text-ink placeholder:text-muted";
+  "w-full rounded-2xl border-2 border-line bg-surface-2 px-4 py-3 text-base font-semibold text-ink placeholder:font-semibold placeholder:text-muted focus:border-brand focus:outline-none";

@@ -12,7 +12,9 @@ import {
   useRef,
   useState,
 } from "react";
-import { arrayMove, goalProgress, newId, statusFor } from "./logic";
+import { levelInfo, totalXp } from "./game";
+import { arrayMove, goalProgress, momentum, newId, statusFor } from "./logic";
+import { playSound, type SoundKind } from "./sound";
 import { loadLocal, saveLocal, sampleGoals } from "./storage";
 import type { Goal } from "./types";
 
@@ -21,6 +23,25 @@ interface Toast {
   message: string;
   undo?: () => void;
 }
+
+/** A moment to celebrate on screen (and with sound, if on). */
+export interface Celebration {
+  id: number;
+  kind: "task" | "milestone" | "goal" | "level" | "daily";
+  xp: number; // points gained by this change
+  title?: string; // milestone, goal or level title
+  level?: number;
+  combo: number; // tasks finished in a row, each within 90 s of the last
+}
+
+export interface Prefs {
+  dailyGoal: number; // tasks per day
+  sound: boolean;
+  dailyCelebrated: string; // "YYYY-MM-DD" of the last daily-goal party
+}
+
+const PREFS_KEY = "snowball.prefs";
+const DEFAULT_PREFS: Prefs = { dailyGoal: 3, sound: false, dailyCelebrated: "" };
 
 interface Store {
   ready: boolean;
@@ -36,6 +57,11 @@ interface Store {
   roll: { open: boolean; goalId?: string };
   openRoll: (goalId?: string) => void;
   closeRoll: () => void;
+  prefs: Prefs;
+  setPrefs: (p: Partial<Prefs>) => void;
+  celebrations: Celebration[];
+  dismissCelebration: (id: number) => void;
+  sfx: (kind: SoundKind) => void;
   toast: Toast | null;
   notify: (message: string, undo?: () => void) => void;
   dismissToast: () => void;
@@ -50,12 +76,21 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
   const [ready, setReady] = useState(false);
   const [roll, setRoll] = useState<{ open: boolean; goalId?: string }>({ open: false });
   const [toast, setToast] = useState<Toast | null>(null);
+  const [prefs, setPrefsState] = useState<Prefs>(DEFAULT_PREFS);
+  const prefsRef = useRef<Prefs>(DEFAULT_PREFS);
+  const [celebrations, setCelebrations] = useState<Celebration[]>([]);
+  const combo = useRef({ count: 0, last: 0 });
   const toastTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
   // Latest goals, readable from callbacks without re-creating them.
   const goalsRef = useRef<Goal[]>([]);
 
   // localStorage only exists in the browser, so load after mount.
   useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(PREFS_KEY) || "{}");
+      prefsRef.current = { ...DEFAULT_PREFS, ...saved };
+      setPrefsState(prefsRef.current);
+    } catch {}
     const loaded = loadLocal();
     goalsRef.current = loaded;
     setGoals(loaded);
@@ -76,6 +111,61 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
     toastTimer.current = setTimeout(() => setToast(null), 6000);
   }, []);
 
+  const setPrefs = useCallback((p: Partial<Prefs>) => {
+    prefsRef.current = { ...prefsRef.current, ...p };
+    setPrefsState(prefsRef.current);
+    try {
+      localStorage.setItem(PREFS_KEY, JSON.stringify(prefsRef.current));
+    } catch {}
+  }, []);
+
+  const sfx = useCallback((kind: SoundKind) => {
+    if (prefsRef.current.sound) playSound(kind);
+  }, []);
+
+  /**
+   * Compare before and after a change and queue celebrations for anything
+   * gained: points, a milestone, a whole goal, a new level, the daily goal.
+   */
+  function celebrate(listBefore: Goal[], listAfter: Goal[], gBefore: Goal, gAfter: Goal) {
+    const xpBefore = totalXp(listBefore), xpAfter = totalXp(listAfter);
+    if (xpAfter <= xpBefore) {
+      if (xpAfter < xpBefore) sfx("undo");
+      return;
+    }
+    const now = Date.now();
+    combo.current.count = now - combo.current.last < 90_000 ? combo.current.count + 1 : 1;
+    combo.current.last = now;
+
+    const events: Celebration[] = [];
+    const base = { xp: xpAfter - xpBefore, combo: combo.current.count };
+    const wasDone = new Set(gBefore.segments.filter((s) => s.status === 2).map((s) => s.id));
+    const reached = gAfter.segments.find((s) => s.status === 2 && !wasDone.has(s.id));
+    const gp = goalProgress(gAfter), gpb = goalProgress(gBefore);
+    if (gp.total && gp.done === gp.total && gpb.done < gpb.total) {
+      events.push({ id: now, kind: "goal", title: gAfter.title, ...base });
+    } else if (reached) {
+      events.push({ id: now, kind: "milestone", title: reached.title, ...base });
+    } else {
+      events.push({ id: now, kind: "task", ...base });
+    }
+
+    const today = new Date().toDateString();
+    const { dailyGoal, dailyCelebrated } = prefsRef.current;
+    if (momentum(listAfter).today >= dailyGoal && dailyCelebrated !== today) {
+      setPrefs({ dailyCelebrated: today });
+      events.push({ id: now + 1, kind: "daily", ...base });
+    }
+
+    const lvBefore = levelInfo(xpBefore).level, lvAfter = levelInfo(xpAfter).level;
+    if (lvAfter > lvBefore) events.push({ id: now + 2, kind: "level", level: lvAfter, ...base });
+
+    const loudest = events.some((e) => e.kind === "level") ? "level"
+      : events.some((e) => e.kind !== "task") ? "milestone" : "task";
+    sfx(loudest);
+    setCelebrations((c) => [...c, ...events]);
+  }
+
   const update = useCallback<Store["update"]>(
     (goalId, change, undoMessage) => {
       const list = goalsRef.current;
@@ -88,15 +178,7 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
       const next = list.map((g, i) => (i === index ? after : g));
       commit(next);
 
-      // Celebrate milestones and goals that this change completed.
-      const wasDone = new Set(before.segments.filter((s) => s.status === 2).map((s) => s.id));
-      const reached = after.segments.filter((s) => s.status === 2 && !wasDone.has(s.id));
-      const gp = goalProgress(after), gpBefore = goalProgress(before);
-      if (gp.total && gp.done === gp.total && gpBefore.done < gpBefore.total) {
-        undoMessage = `🎉 Goal complete: “${after.title}”!`;
-      } else if (reached.length) {
-        undoMessage = `🏁 Milestone reached: “${reached[0].title}”`;
-      }
+      celebrate(list, next, before, after);
 
       if (undoMessage) {
         notify(undoMessage, () => {
@@ -106,6 +188,7 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
         });
       }
     },
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [commit, notify],
   );
 
@@ -189,11 +272,16 @@ export function SnowballProvider({ children }: { children: React.ReactNode }) {
       roll,
       openRoll: (goalId) => setRoll({ open: true, goalId }),
       closeRoll: () => setRoll({ open: false }),
+      prefs,
+      setPrefs,
+      celebrations,
+      dismissCelebration: (id) => setCelebrations((c) => c.filter((e) => e.id !== id)),
+      sfx,
       toast,
       notify,
       dismissToast: () => setToast(null),
     }),
-    [ready, goals, addGoal, update, removeGoal, reorderGoals, importGoals, loadSample, roll, toast, notify],
+    [ready, goals, addGoal, update, removeGoal, reorderGoals, importGoals, loadSample, roll, toast, notify, prefs, setPrefs, celebrations, sfx],
   );
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

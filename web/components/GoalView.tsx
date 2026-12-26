@@ -9,27 +9,26 @@ import {
   type DragEndEvent,
 } from "@dnd-kit/core";
 import { SortableContext, verticalListSortingStrategy } from "@dnd-kit/sortable";
-import { ArrowLeft, Check, Dices, Flag, Pencil, Plus, Trash2 } from "lucide-react";
+import { ArrowLeft, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useState } from "react";
 import {
   arrayMove,
   currentMilestone,
-  formatDate,
   goalProgress,
-  isOverdue,
   moveTask,
   newId,
   rollPool,
 } from "@/lib/logic";
+import { goalColor } from "@/lib/game";
 import { useSnowball } from "@/lib/store";
 import type { Goal } from "@/lib/types";
 import { useDragSensors } from "./dnd";
 import { ConfirmDialog, EditDialog } from "./EditDialog";
 import { InlineText } from "./InlineText";
+import { Mascot } from "./Mascot";
 import { MilestoneCard, TaskRow } from "./MilestoneCard";
-import { ProgressBar } from "./ProgressBar";
 import { Button } from "./ui/Button";
 import { inputClass } from "./ui/Dialog";
 
@@ -82,6 +81,10 @@ export function GoalView() {
   const p = goalProgress(goal);
   const doable = rollPool(goals, goal.id).length;
   const current = currentMilestone(goal);
+  const color = goalColor(goals.findIndex((g) => g.id === goal.id));
+  const pct = p.total ? Math.round((p.done / p.total) * 100) : 0;
+  const reached = goal.segments.filter((s) => s.status === 2).length;
+  const complete = p.total > 0 && p.done === p.total;
 
   const onDragEnd = ({ active, over }: DragEndEvent) => {
     setDragId(null);
@@ -109,51 +112,55 @@ export function GoalView() {
 
   return (
     <div className="mx-auto max-w-4xl px-4 py-6 sm:px-8 sm:py-8">
-      <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-semibold text-muted hover:text-ink">
-        <ArrowLeft size={16} /> Dashboard
+      <Link href="/" className="inline-flex items-center gap-1.5 text-sm font-extrabold text-muted uppercase hover:text-ink">
+        <ArrowLeft size={16} strokeWidth={3} /> Home
       </Link>
 
-      <header className="mt-4 flex flex-wrap items-start gap-4">
-        <div className="min-w-0 flex-1">
+      {/* Goal banner */}
+      <header
+        className="relative mt-4 overflow-hidden rounded-3xl p-5 text-white sm:p-7"
+        style={{ background: color.bg, boxShadow: `0 6px 0 ${color.dark}` }}
+      >
+        <Mascot
+          mood={complete ? "cheer" : "happy"}
+          scarf={color.dark}
+          className="animate-bob absolute -right-3 -bottom-8 h-32 w-32 sm:h-40 sm:w-40"
+        />
+        <div className="relative pr-24 sm:pr-36">
           <InlineText
             value={goal.title}
             label="Goal name"
-            className="text-3xl font-bold tracking-tight sm:text-4xl"
+            className="text-3xl font-black tracking-tight hover:!bg-white/15 sm:text-4xl"
             onSave={(title) => update(goal.id, (g) => void (g.title = title))}
           />
-          {goal.description && <p className="mt-2 max-w-[60ch] text-muted">{goal.description}</p>}
-        </div>
-        <div className="flex gap-2">
-          <Button variant="accent" onClick={() => openRoll(goal.id)} disabled={!doable}>
-            <Dices size={18} /> Roll here
-          </Button>
-          <Button size="icon" aria-label="Edit goal details" onClick={() => setEditing(true)}>
-            <Pencil size={18} />
-          </Button>
-          <Button size="icon" aria-label="Delete goal" onClick={() => setDeleting(true)}>
-            <Trash2 size={18} />
-          </Button>
+          {goal.description && <p className="mt-1 max-w-[52ch] font-semibold opacity-90">{goal.description}</p>}
+          <div className="mt-4 flex items-center gap-3">
+            <div className="h-5 flex-1 overflow-hidden rounded-full bg-black/20">
+              <div className="h-full rounded-full bg-white transition-[width] duration-700" style={{ width: `${pct}%` }} />
+            </div>
+            <span className="text-lg font-black">{pct}%</span>
+          </div>
+          <p className="mt-2 text-sm font-extrabold opacity-90">
+            {p.done}/{p.total} tasks · {reached}/{goal.segments.length} milestones
+          </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <Button variant="gold" onClick={() => openRoll(goal.id)} disabled={!doable}>
+              🎲 Roll here
+            </Button>
+            <Button variant="ghost" size="icon" className="!text-white hover:!bg-white/20" aria-label="Edit goal details" onClick={() => setEditing(true)}>
+              <Pencil size={18} strokeWidth={3} />
+            </Button>
+            <Button variant="ghost" size="icon" className="!text-white hover:!bg-white/20" aria-label="Delete goal" onClick={() => setDeleting(true)}>
+              <Trash2 size={18} strokeWidth={3} />
+            </Button>
+          </div>
         </div>
       </header>
 
-      <Roadmap goal={goal} currentId={current?.id} />
-
-      <div className="mt-4 rounded-2xl border border-line bg-surface p-4">
-        <div className="mb-2 flex flex-wrap justify-between gap-2 text-sm">
-          <span className="font-semibold">
-            {p.done} of {p.total} tasks done
-          </span>
-          <span className="text-muted">
-            {goal.segments.filter((s) => s.status === 2).length} of {goal.segments.length} milestones reached
-          </span>
-        </div>
-        <ProgressBar p={p} className="h-3" />
-      </div>
-
       <section className="mt-8">
         <div className="mb-3 flex items-baseline justify-between">
-          <h2 className="text-xl font-bold">Milestones</h2>
-          {goal.segments.length > 1 && <p className="text-sm text-muted">Drag the handles to reorder</p>}
+          <h2 className="text-2xl font-black">Your path</h2>
+          {goal.segments.length > 1 && <p className="text-sm font-bold text-muted">Drag to reorder</p>}
         </div>
 
         <DndContext
@@ -165,19 +172,39 @@ export function GoalView() {
           accessibility={{ announcements: announcements(goal) }}
         >
           <SortableContext items={goal.segments.map((s) => M + s.id)} strategy={verticalListSortingStrategy}>
-            <div className="grid gap-4">
+            <ol className="grid">
               {goal.segments.map((s, i) => (
-                <MilestoneCard key={s.id} goal={goal} segment={s} number={i + 1} current={s.id === current?.id} />
+                <li key={s.id}>
+                  {i > 0 && <PathDots done={goal.segments[i - 1].status === 2} />}
+                  {/* Cards swing left and right like a trail (on wider screens). */}
+                  <div className={`sm:w-[90%] ${i % 2 ? "sm:ml-auto" : ""}`}>
+                    <MilestoneCard goal={goal} segment={s} number={i + 1} current={s.id === current?.id} color={color} />
+                  </div>
+                </li>
               ))}
-            </div>
+              {goal.segments.length > 0 && (
+                <li className="text-center">
+                  <PathDots done={complete} />
+                  <span
+                    className={`mx-auto grid h-20 w-20 place-items-center rounded-full text-4xl ${complete ? "animate-jump bg-xp shadow-[0_6px_0_var(--xp-dark)]" : "bg-surface-2 shadow-[0_6px_0_var(--line)] grayscale"}`}
+                  >
+                    🏆
+                  </span>
+                  <p className="mt-2 font-black text-muted">{complete ? "Goal complete!" : "Finish line"}</p>
+                </li>
+              )}
+            </ol>
           </SortableContext>
           <DragOverlay>{dragId ? <Overlay goal={goal} dragId={dragId} /> : null}</DragOverlay>
         </DndContext>
 
         {!goal.segments.length && (
-          <p className="rounded-2xl border border-dashed border-line p-6 text-center text-muted">
-            Split this goal into 3 to 5 milestones, like checkpoints on a trail. Then add small tasks to each.
-          </p>
+          <div className="card p-6 text-center">
+            <Mascot mood="think" className="mx-auto h-24 w-24" />
+            <p className="mt-2 font-bold text-muted">
+              Split this goal into 3 to 5 milestones, like checkpoints on a trail. Then add tiny tasks to each.
+            </p>
+          </div>
         )}
 
         <form
@@ -209,7 +236,7 @@ export function GoalView() {
             title="Target date (optional)"
           />
           <Button type="submit" variant="primary" disabled={!msTitle.trim()}>
-            <Plus size={18} /> Add milestone
+            <Plus size={18} strokeWidth={3} /> Milestone
           </Button>
         </form>
       </section>
@@ -272,43 +299,13 @@ function Overlay({ goal, dragId }: { goal: Goal; dragId: string }) {
   return seg && task ? <TaskRow task={task} segment={seg} overlay /> : null;
 }
 
-/** The milestones as steps on a line: done, current, then upcoming. */
-function Roadmap({ goal, currentId }: { goal: Goal; currentId?: string }) {
-  if (!goal.segments.length) return null;
-  const allDone = goal.segments.every((s) => s.status === 2) && goalProgress(goal).total > 0;
+/** Dotted trail between two milestones; mint once the one above is done. */
+function PathDots({ done }: { done: boolean }) {
   return (
-    <nav aria-label="Milestone roadmap" className="mt-6 overflow-x-auto rounded-2xl border border-line bg-surface px-4 py-5">
-      <ol className="flex min-w-max items-start">
-        {goal.segments.map((s, i) => {
-          const done = s.status === 2, isCurrent = s.id === currentId, overdue = isOverdue(s);
-          return (
-            <li key={s.id} className="flex items-start">
-              <a href={`#milestone-${s.id}`} className="group flex w-28 flex-col items-center text-center sm:w-32">
-                <span
-                  className={`grid h-9 w-9 place-items-center rounded-full border-2 text-sm font-bold transition group-hover:scale-110 ${done ? "border-done bg-done text-white" : isCurrent ? "border-brand bg-brand-soft text-brand" : "border-line bg-surface text-muted"}`}
-                >
-                  {done ? <Check size={16} strokeWidth={3} /> : i + 1}
-                </span>
-                <span className={`mt-2 line-clamp-2 text-xs font-semibold ${isCurrent ? "text-brand" : done ? "text-ink" : "text-muted"}`}>
-                  {s.title || "(untitled)"}
-                </span>
-                {s.dueDate && (
-                  <span className={`text-[11px] ${overdue ? "font-semibold text-accent" : "text-muted"}`}>
-                    {formatDate(s.dueDate)}
-                  </span>
-                )}
-              </a>
-              <span className={`mt-[18px] h-0.5 w-6 shrink-0 sm:w-10 ${done ? "bg-done" : "bg-line"}`} />
-            </li>
-          );
-        })}
-        <li className="flex w-20 flex-col items-center text-center">
-          <span className={`grid h-9 w-9 place-items-center rounded-full ${allDone ? "bg-accent text-white" : "bg-surface-2 text-muted"}`}>
-            <Flag size={16} />
-          </span>
-          <span className="mt-2 text-xs font-semibold text-muted">Goal</span>
-        </li>
-      </ol>
-    </nav>
+    <div className="flex flex-col items-center gap-1.5 py-2" aria-hidden="true">
+      {[0, 1, 2].map((i) => (
+        <span key={i} className="h-2.5 w-2.5 rounded-full" style={{ background: done ? "var(--done)" : "var(--line)" }} />
+      ))}
+    </div>
   );
 }

@@ -21,6 +21,19 @@ npm run build      # static site in web/out/, host it anywhere
   or drop a task on another milestone to move it there. Works with mouse, touch and keyboard
   (focus a handle, Space, arrow keys, Space).
 
+## Game layer
+
+- **Points and levels:** +10 per task, +50 per milestone, +200 per goal. Levels get slower each time
+  (100, 300, 600, 1000 points ...) and have names, from Snowflake to Polar Legend.
+- **Daily goal** (1, 3 or 5 tasks) shown as a ring; meeting it keeps the streak going.
+- **Streak flame**, **badges**, a **combo** counter for tasks finished within 90 seconds of each other.
+- **Celebrations:** floating points and confetti for a task; a full-screen moment for a milestone,
+  a goal, the daily goal or a level up. Optional sounds made with Web Audio (off until you turn them on).
+- **Rolly**, the mascot, reacts to how your day is going.
+
+Points, levels and badges are worked out from finished tasks, so the save file is unchanged.
+Only the daily goal and sound setting are stored apart, in `localStorage` key `snowball.prefs`.
+
 ## How it works
 
 - **Data** stays in the browser (`localStorage`, key `snowball.v1`). There is no server.
@@ -38,9 +51,11 @@ npm run build      # static site in web/out/, host it anywhere
 app/layout.tsx        shell: provider, sidebar, Roll dialog, toast
 app/page.tsx          dashboard
 app/goal/page.tsx     one goal (/goal?id=...)
-components/           UI (AppShell, GoalView, MilestoneCard, RollDialog, NewGoalDialog, InlineText, dnd, ui/)
+components/           UI (AppShell, Hud, Mascot, Celebrations, GoalView, MilestoneCard, RollDialog, NewGoalDialog, InlineText, dnd, ui/)
 lib/types.ts          data shapes, same as cli/include/models.h
 lib/logic.ts          rules, no React
 lib/storage.ts        load, clean, save, import/export
+lib/game.ts           points, levels, badges, goal colours (derived, nothing stored)
+lib/sound.ts          Web Audio sound effects
 lib/store.tsx         React context; every change saves
 ```

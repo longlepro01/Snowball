@@ -1,33 +1,44 @@
 @import "tailwindcss";
 
-/* Design tokens. Light and dark follow the system setting. */
+/*
+ * Snowball's look: bright, chunky, playful.
+ * Big rounded shapes, saturated colours and "3D" buttons with a darker
+ * bottom edge that squash when pressed.
+ */
 :root {
-  --bg: #f6f8fc;
+  --bg: #f3f6ff;
   --surface: #ffffff;
-  --surface-2: #eef2fb;
-  --ink: #0d1b2a;
-  --muted: #5b6a85;
-  --line: #dde4f2;
-  --brand: #1d4ed8;
+  --surface-2: #eef2fd;
+  --ink: #1d2340;
+  --muted: #6b7395;
+  --line: #e1e6f5;
+  --brand: #5b6cff; /* periwinkle */
+  --brand-dark: #3f4fd6;
   --brand-ink: #ffffff;
-  --brand-soft: #e3ebff;
-  --accent: #ff5a36;
-  --accent-shadow: #c93d1f;
-  --done: #16a34a;
+  --brand-soft: #e6e9ff;
+  --xp: #ffc21a; /* sunny gold */
+  --xp-dark: #e0a200;
+  --flame: #ff7a1a;
+  --flame-dark: #e05a00;
+  --done: #20c997; /* mint */
+  --done-dark: #12a57b;
+  --pink: #ff5fa2;
+  --pink-dark: #d93d7f;
+  --accent: #ff5f5f;
+  --accent-shadow: #d63d3d;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --bg: #070d1c;
-    --surface: #0e1830;
-    --surface-2: #15213d;
-    --ink: #eaf0ff;
-    --muted: #93a3c4;
-    --line: #22304f;
-    --brand: #4f7cff;
-    --brand-ink: #ffffff;
-    --brand-soft: #18275a;
-    --done: #34d399;
+    --bg: #12162b;
+    --surface: #1b2140;
+    --surface-2: #252c52;
+    --ink: #f2f4ff;
+    --muted: #a3abd1;
+    --line: #2f3763;
+    --brand: #7584ff;
+    --brand-dark: #4f5ee0;
+    --brand-soft: #2b3170;
   }
 }
 
@@ -39,12 +50,17 @@
   --color-muted: var(--muted);
   --color-line: var(--line);
   --color-brand: var(--brand);
+  --color-brand-dark: var(--brand-dark);
   --color-brand-ink: var(--brand-ink);
   --color-brand-soft: var(--brand-soft);
-  --color-accent: var(--accent);
+  --color-xp: var(--xp);
+  --color-xp-dark: var(--xp-dark);
+  --color-flame: var(--flame);
   --color-done: var(--done);
-  --font-sans: var(--font-geist-sans), system-ui, sans-serif;
-  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+  --color-done-dark: var(--done-dark);
+  --color-pink: var(--pink);
+  --color-accent: var(--accent);
+  --font-sans: "Nunito Variable", "Nunito", system-ui, sans-serif;
 }
 
 html {
@@ -56,15 +72,70 @@ body {
   color: var(--ink);
 }
 
+/* Chunky card: soft border with a thicker bottom edge. */
+.card {
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-bottom-width: 5px;
+  border-radius: 1.5rem;
+}
+
 :focus-visible {
-  outline: 3px solid var(--accent);
+  outline: 3px solid var(--xp);
   outline-offset: 2px;
 }
 
 dialog::backdrop {
-  background: rgb(7 13 28 / 0.55);
-  backdrop-filter: blur(2px);
+  background: rgb(18 22 43 / 0.6);
+  backdrop-filter: blur(3px);
 }
+
+/* ---- motion ------------------------------------------------------------ */
+
+@keyframes pop-in {
+  0% { transform: scale(0.6); opacity: 0; }
+  60% { transform: scale(1.08); opacity: 1; }
+  100% { transform: scale(1); }
+}
+@keyframes float-up {
+  0% { transform: translate(-50%, 0) scale(0.7); opacity: 0; }
+  15% { transform: translate(-50%, -10px) scale(1.15); opacity: 1; }
+  100% { transform: translate(-50%, -90px) scale(1); opacity: 0; }
+}
+@keyframes bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-6px); }
+}
+@keyframes wiggle {
+  0%, 100% { transform: rotate(0); }
+  25% { transform: rotate(-8deg); }
+  75% { transform: rotate(8deg); }
+}
+@keyframes jump {
+  0%, 100% { transform: translateY(0) scale(1); }
+  30% { transform: translateY(-22px) scale(1.05, 0.95); }
+  55% { transform: translateY(0) scale(1.1, 0.9); }
+  75% { transform: translateY(-6px); }
+}
+@keyframes confetti-fall {
+  0% { transform: translate3d(0, -10vh, 0) rotate(0); opacity: 1; }
+  100% { transform: translate3d(var(--dx), 105vh, 0) rotate(var(--rot)); opacity: 0.9; }
+}
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--brand) 55%, transparent); }
+  100% { box-shadow: 0 0 0 16px transparent; }
+}
+@keyframes flicker {
+  0%, 100% { transform: scale(1) rotate(-2deg); }
+  50% { transform: scale(1.08) rotate(2deg); }
+}
+
+.animate-pop { animation: pop-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
+.animate-bob { animation: bob 2.6s ease-in-out infinite; }
+.animate-wiggle { animation: wiggle 0.5s ease-in-out 2; }
+.animate-jump { animation: jump 0.7s ease-out; }
+.animate-pulse-ring { animation: pulse-ring 1.6s ease-out infinite; }
+.animate-flicker { animation: flicker 1.2s ease-in-out infinite; }
 
 @media (prefers-reduced-motion: reduce) {
   *,

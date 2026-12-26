@@ -73,7 +73,7 @@ All items are addressed by id, never by pointer or index. Old save files without
 
 ### Web app (`web/`)
 Next.js 15 App Router + TypeScript + Tailwind 4, static export (`output: "export"`). Data in localStorage; same JSON shape as the CLI.
-`lib/logic.ts` mirrors `goal_logic.cpp`: change a rule in one, change it in the other. Drag and drop uses dnd-kit (`components/dnd.tsx`); a task moved to another milestone loses its links, since links work inside one milestone. Build check: `cd web && npm run lint && npm run build`.
+`lib/logic.ts` mirrors `goal_logic.cpp`: change a rule in one, change it in the other. Drag and drop uses dnd-kit (`components/dnd.tsx`); a task moved to another milestone loses its links, since links work inside one milestone. Game layer (`lib/game.ts`): points, levels and badges are derived from the save file, never stored; prefs (daily goal, sound) live in localStorage `snowball.prefs`. `store.tsx` compares before/after each change to queue celebrations. Build check: `cd web && npm run lint && npm run build`.
 
 ### Not in v1
 Backend (`backend/` is mock data only), SQLite/PostgreSQL, sync between devices, tests.
